@@ -39,6 +39,12 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     private static final String[] OPACITY_OPTIONS = new String[]{
             "100%", "90%", "85%", "75%", "60%", "40%"
     };
+    private static final String[] CANDLE_POSITION_OPTIONS = new String[]{
+            "Nederst højre", "Nederst venstre", "Nederst midt", "Øverst højre", "Øverst venstre"
+    };
+    private static final String[] CANDLE_SIZE_OPTIONS = new String[]{
+            "Lille", "Medium", "Stor", "Ekstra stor"
+    };
 
     private static volatile View lastMountedFrame;
 
@@ -66,6 +72,11 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     private int icicleBreakIntervalSec = 35;
     private int opacity = 85;
     private int targetFps = 30;
+    private boolean showCalendarCandle = true;
+    private String candlePosition = "Nederst højre";
+    private String candleSize = "Medium";
+    private int candleOffsetX = 20;
+    private int candleOffsetY = 24;
 
     // Runtime state
     private boolean kioskScreensaverActive = false;
@@ -192,6 +203,36 @@ public final class ChristmasFramePlugin implements KioskPlugin {
             return;
         }
 
+        if ("switch.juleramme_kalenderlys".equals(event)) {
+            showCalendarCandle = Boolean.TRUE.equals(safePayload.get("on"));
+            persistSingleSetting("showCalendarCandle", showCalendarCandle);
+            publishControls();
+            main.post(this::updateOverlayState);
+            return;
+        }
+
+        if ("select.juleramme_lys_placering".equals(event)) {
+            Object opt = safePayload.get("option");
+            if (opt != null) {
+                candlePosition = String.valueOf(opt);
+                persistSingleSetting("candlePosition", candlePosition);
+                publishControls();
+                main.post(this::updateOverlayState);
+            }
+            return;
+        }
+
+        if ("select.juleramme_lys_storrelse".equals(event)) {
+            Object opt = safePayload.get("option");
+            if (opt != null) {
+                candleSize = String.valueOf(opt);
+                persistSingleSetting("candleSize", candleSize);
+                publishControls();
+                main.post(this::updateOverlayState);
+            }
+            return;
+        }
+
         if (event.startsWith("ks.ha.entity.")) {
             Object idObj = safePayload.get("entityId");
             String id = idObj != null ? String.valueOf(idObj) : event.substring("ks.ha.entity.".length());
@@ -244,6 +285,11 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         icicleBreakIntervalSec = clamp(intSetting(values, "icicleBreakIntervalSec", 35), 10, 180);
         opacity = clamp(intSetting(values, "opacity", 85), 20, 100);
         targetFps = clamp(intSetting(values, "targetFps", 30), 15, 60);
+        showCalendarCandle = boolSetting(values, "showCalendarCandle", true);
+        candlePosition = stringSetting(values, "candlePosition", "Nederst højre");
+        candleSize = stringSetting(values, "candleSize", "Medium");
+        candleOffsetX = clamp(intSetting(values, "candleOffsetX", 20), 0, 260);
+        candleOffsetY = clamp(intSetting(values, "candleOffsetY", 24), 0, 260);
     }
 
     private String nearestOpacityOption() {
@@ -267,6 +313,9 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         try { host.publishSwitch("juleramme_snekanter", "Juleramme: Snekanter", showSnowEdges); } catch (Throwable ignored) {}
         try { host.publishSelect("juleramme_snetilstand", "Juleramme: Snetilstand", SNOW_MODE_OPTIONS, snowMode); } catch (Throwable ignored) {}
         try { host.publishSelect("juleramme_opacitet", "Juleramme: Opacitet", OPACITY_OPTIONS, nearestOpacityOption()); } catch (Throwable ignored) {}
+        try { host.publishSwitch("juleramme_kalenderlys", "Juleramme: Kalenderlys", showCalendarCandle); } catch (Throwable ignored) {}
+        try { host.publishSelect("juleramme_lys_placering", "Juleramme: Lys placering", CANDLE_POSITION_OPTIONS, candlePosition); } catch (Throwable ignored) {}
+        try { host.publishSelect("juleramme_lys_storrelse", "Juleramme: Lys størrelse", CANDLE_SIZE_OPTIONS, candleSize); } catch (Throwable ignored) {}
     }
 
     private void removeControls() {
@@ -276,6 +325,9 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         try { host.removeSwitch("juleramme_snekanter"); } catch (Throwable ignored) {}
         try { host.removeSelect("juleramme_snetilstand"); } catch (Throwable ignored) {}
         try { host.removeSelect("juleramme_opacitet"); } catch (Throwable ignored) {}
+        try { host.removeSwitch("juleramme_kalenderlys"); } catch (Throwable ignored) {}
+        try { host.removeSelect("juleramme_lys_placering"); } catch (Throwable ignored) {}
+        try { host.removeSelect("juleramme_lys_storrelse"); } catch (Throwable ignored) {}
         try { host.removeTextSensor("juleramme_telemetri"); } catch (Throwable ignored) {}
     }
 
@@ -353,15 +405,17 @@ public final class ChristmasFramePlugin implements KioskPlugin {
             frameView = new ChristmasFrameView(context, pkgPath, (phase, flakes, broken, assetSummary) ->
                     publishTelemetry("SHOWN|" + phase + "|flakes=" + flakes + "|broken=" + broken + "|" + assetSummary));
             frameView.configure(snowMode, snowIntensity, showSnowEdges, edgeSize,
-                    showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps);
+                    showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps,
+                    showCalendarCandle, candlePosition, candleSize, candleOffsetX, candleOffsetY);
             if (addFullScreenOverlay(frameView)) {
                 lastMountedFrame = frameView;
                 frameView.startAnimation();
-                publishTelemetry("SHOWN|mode=" + snowMode + "|edges=" + showSnowEdges + "|icicles=" + showIcicles);
+                publishTelemetry("SHOWN|mode=" + snowMode + "|edges=" + showSnowEdges + "|icicles=" + showIcicles + "|candle=" + showCalendarCandle);
             }
         } else {
             frameView.configure(snowMode, snowIntensity, showSnowEdges, edgeSize,
-                    showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps);
+                    showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps,
+                    showCalendarCandle, candlePosition, candleSize, candleOffsetX, candleOffsetY);
             frameView.startAnimation();
         }
     }

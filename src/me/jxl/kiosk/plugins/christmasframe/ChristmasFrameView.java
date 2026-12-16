@@ -9,17 +9,16 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
+import java.util.Calendar;
 import java.util.Random;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Photorealistic winter & Christmas frame overlay using bundled photographic transparent PNG assets:
@@ -65,10 +64,19 @@ public final class ChristmasFrameView extends View {
     private int icicleBreakIntervalSec = 35;
     private int targetFps = 30;
     private boolean running = false;
+    private boolean showCalendarCandle = true;
+    private String candlePosition = "Nederst højre";
+    private String candleSize = "Medium";
+    private int candleOffsetX = 20;
+    private int candleOffsetY = 24;
 
-    // Bundled photographic PNG assets
+    // Bundled photographic PNG/WebP assets
     private Bitmap topSnowBitmap;
     private Bitmap bottomSnowBitmap;
+    private Bitmap candleTopBitmap;
+    private Bitmap candleShaftBitmap;
+    private Bitmap candleBaseBitmap;
+    private Bitmap candleFlameBitmap;
     private final Bitmap[] icicleSprites = new Bitmap[ICICLE_SPRITE_COUNT];
     private final Bitmap[] flakeSprites = new Bitmap[FLAKE_SPRITE_COUNT];
     private int loadedIcicleSprites = 0;
@@ -145,6 +153,9 @@ public final class ChristmasFrameView extends View {
     private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shardEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint candleNumPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint candleTickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint candleGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shardPath = new Path();
     private final Matrix drawMatrix = new Matrix();
     private final RectF destRect = new RectF();
@@ -177,6 +188,13 @@ public final class ChristmasFrameView extends View {
         shardEdgePaint.setColor(0xF0FFFFFF);
         shardEdgePaint.setStrokeWidth(1.2f);
 
+        candleNumPaint.setTextAlign(Paint.Align.CENTER);
+        candleNumPaint.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        candleNumPaint.setColor(0xD88B1A16);
+        candleTickPaint.setStyle(Paint.Style.STROKE);
+        candleTickPaint.setStrokeCap(Paint.Cap.ROUND);
+        candleTickPaint.setColor(0x88993B28);
+
         loadBundledAssets();
         initIcicles();
         initSparkles();
@@ -185,7 +203,9 @@ public final class ChristmasFrameView extends View {
 
     public void configure(String snowMode, int maxSnowflakes, boolean showSnowEdges, String edgeSize,
                           boolean showIcicles, boolean iciclesBreak, int icicleBreakIntervalSec,
-                          int opacityPercent, int targetFps) {
+                          int opacityPercent, int targetFps,
+                          boolean showCalendarCandle, String candlePosition, String candleSize,
+                          int candleOffsetX, int candleOffsetY) {
         this.snowMode = snowMode != null ? snowMode : "Naturlig (med pauser)";
         this.maxSnowflakes = Math.max(15, Math.min(MAX_FLAKES_CAP, maxSnowflakes));
         this.showSnowEdges = showSnowEdges;
@@ -194,6 +214,11 @@ public final class ChristmasFrameView extends View {
         this.iciclesBreak = iciclesBreak;
         this.icicleBreakIntervalSec = Math.max(10, Math.min(180, icicleBreakIntervalSec));
         this.targetFps = Math.max(15, Math.min(60, targetFps));
+        this.showCalendarCandle = showCalendarCandle;
+        this.candlePosition = candlePosition != null ? candlePosition : "Nederst højre";
+        this.candleSize = candleSize != null ? candleSize : "Medium";
+        this.candleOffsetX = Math.max(0, Math.min(260, candleOffsetX));
+        this.candleOffsetY = Math.max(0, Math.min(260, candleOffsetY));
         setAlpha(Math.max(0.20f, Math.min(1.0f, opacityPercent / 100.0f)));
         applySnowModeImmediateTargets();
     }
@@ -215,6 +240,10 @@ public final class ChristmasFrameView extends View {
         stopAnimation();
         recycleQuietly(topSnowBitmap); topSnowBitmap = null;
         recycleQuietly(bottomSnowBitmap); bottomSnowBitmap = null;
+        recycleQuietly(candleTopBitmap); candleTopBitmap = null;
+        recycleQuietly(candleShaftBitmap); candleShaftBitmap = null;
+        recycleQuietly(candleBaseBitmap); candleBaseBitmap = null;
+        recycleQuietly(candleFlameBitmap); candleFlameBitmap = null;
         for (int i = 0; i < ICICLE_SPRITE_COUNT; i++) {
             recycleQuietly(icicleSprites[i]);
             icicleSprites[i] = null;
@@ -271,6 +300,10 @@ public final class ChristmasFrameView extends View {
         try {
             topSnowBitmap = BakedWinterAssets.decode("top_snow");
             bottomSnowBitmap = BakedWinterAssets.decode("bottom_snow");
+            candleTopBitmap = BakedWinterAssets.decode("candle_top");
+            candleShaftBitmap = BakedWinterAssets.decode("candle_shaft");
+            candleBaseBitmap = BakedWinterAssets.decode("candle_base");
+            candleFlameBitmap = BakedWinterAssets.decode("candle_flame");
 
             loadedIcicleSprites = 0;
             for (int i = 0; i < ICICLE_SPRITE_COUNT; i++) {
@@ -288,11 +321,14 @@ public final class ChristmasFrameView extends View {
                 scanTopSnowAlphaContour(topSnowBitmap);
             }
 
+            boolean candleReady = candleTopBitmap != null && candleShaftBitmap != null
+                    && candleBaseBitmap != null && candleFlameBitmap != null;
             assetSummary = "webp="
                     + (topSnowBitmap != null ? "top+" : "")
                     + (bottomSnowBitmap != null ? "bot+" : "")
                     + loadedIcicleSprites + "ic+"
-                    + loadedFlakeSprites + "fl";
+                    + loadedFlakeSprites + "fl"
+                    + (candleReady ? "+candle" : "");
         } catch (Throwable t) {
             assetSummary = "webp_err=" + t.getClass().getSimpleName();
         }
@@ -744,12 +780,173 @@ public final class ChristmasFrameView extends View {
             canvas.restore();
         }
 
-        // 5. Dreamy foreground camera-lens bokeh snow (layer 3)
+        // 5. Photorealistic transparent Danish calendar candle with living flickering flame
+        if (showCalendarCandle) {
+            drawPhotorealisticCalendarCandle(canvas, w, h);
+        }
+
+        // 6. Dreamy foreground camera-lens bokeh snow (layer 3)
         drawFlakeLayers(canvas, 3, 3);
 
         if (now - lastTelemetryMs > 15_000L) {
             notifyTelemetry(false);
         }
+    }
+
+    private void drawPhotorealisticCalendarCandle(Canvas canvas, int w, int h) {
+        if (candleTopBitmap == null || candleShaftBitmap == null
+                || candleBaseBitmap == null || candleFlameBitmap == null) return;
+        if (candleTopBitmap.isRecycled() || candleShaftBitmap.isRecycled()
+                || candleBaseBitmap.isRecycled() || candleFlameBitmap.isRecycled()) return;
+
+        float sizeMult;
+        if ("Lille".equals(candleSize)) sizeMult = 0.72f;
+        else if ("Stor".equals(candleSize)) sizeMult = 1.32f;
+        else if ("Ekstra stor".equals(candleSize)) sizeMult = 1.68f;
+        else sizeMult = 1.0f;
+
+        float baseW = Math.min(w * 0.28f, dp(175f)) * sizeMult;
+        float pxScale = baseW / candleBaseBitmap.getWidth();
+
+        // Compute real Danish calendar candle burn fraction (1-24 Dec, burning 08:00 -> 24:00 each day)
+        Calendar cal = Calendar.getInstance();
+        int month = cal.get(Calendar.MONTH); // Calendar.DECEMBER == 11
+        int day = cal.get(Calendar.DAY_OF_MONTH);
+        int hour = cal.get(Calendar.HOUR_OF_DAY);
+        int minute = cal.get(Calendar.MINUTE);
+        boolean isDecember = (month == Calendar.DECEMBER);
+
+        float burnedDays;
+        if (isDecember) {
+            int clampedDay = Math.max(1, Math.min(24, day));
+            float todayBurn = Math.max(0f, Math.min(1f, ((hour + minute / 60.0f) - 8.0f) / 16.0f));
+            burnedDays = (clampedDay - 1) + todayBurn;
+        } else {
+            burnedDays = 0f;
+        }
+
+        // Full shaft height on Dec 1 -> burns down to short stub on Dec 24
+        float fullShaftH = baseW * 1.48f;
+        float remainingFrac = Math.max(0.08f, 1.0f - (burnedDays / 24.4f));
+        float currentShaftH = fullShaftH * remainingFrac;
+
+        float topH = candleTopBitmap.getHeight() * pxScale;
+        float baseH = candleBaseBitmap.getHeight() * pxScale;
+        float flameH = baseW * 0.42f;
+        float flameW = flameH * (candleFlameBitmap.getWidth() / (float) candleFlameBitmap.getHeight());
+
+        float totalH = flameH * 0.72f + topH * 0.75f + currentShaftH + baseH * 0.88f;
+
+        // Anchor position on screen
+        float offX = dp(candleOffsetX);
+        float offY = dp(candleOffsetY);
+        float leftX;
+        float bottomY;
+
+        if ("Nederst venstre".equals(candlePosition)) {
+            leftX = offX;
+            bottomY = h - offY;
+        } else if ("Nederst midt".equals(candlePosition)) {
+            leftX = (w - baseW) * 0.5f;
+            bottomY = h - offY;
+        } else if ("Øverst højre".equals(candlePosition)) {
+            leftX = w - baseW - offX;
+            bottomY = offY + totalH;
+        } else if ("Øverst venstre".equals(candlePosition)) {
+            leftX = offX;
+            bottomY = offY + totalH;
+        } else {
+            // Default: Nederst højre
+            leftX = w - baseW - offX;
+            bottomY = h - offY;
+        }
+
+        float baseTopY = bottomY - baseH;
+        float shaftBottomY = baseTopY + baseH * 0.24f;
+        float shaftTopY = shaftBottomY - currentShaftH;
+        float topRimY = shaftTopY - topH * 0.72f;
+        float centerX = leftX + baseW * 0.50f;
+        float wickTipY = topRimY + topH * 0.28f;
+
+        // Organic living flame motion (multi-harmonic sway + natural draft gusts + vertical flicker)
+        float t = elapsedSec;
+        float gust = (float) Math.pow(Math.max(0f, Math.sin(t * 0.55f + 1.2f)), 5.0) * 6.5f * (float) Math.sin(t * 2.9f);
+        float swayDeg = (float) (Math.sin(t * 4.1f) * 4.8f + Math.sin(t * 8.9f) * 2.4f + Math.sin(t * 1.7f) * 2.8f) + gust;
+        float flicker = (float) (Math.sin(t * 6.7f) * 0.06f + Math.sin(t * 14.3f) * 0.035f + Math.cos(t * 3.1f) * 0.03f);
+        float flameScaleY = 1.0f + flicker * 1.35f;
+        float flameScaleX = 1.0f - flicker * 0.65f;
+
+        // 1. Soft warm golden atmospheric halo behind the flame (breathes with flicker)
+        float haloR = baseW * (0.58f + flicker * 0.55f);
+        float haloCy = wickTipY - flameH * 0.36f;
+        candleGlowPaint.setShader(new RadialGradient(
+                centerX, haloCy, haloR,
+                new int[]{0x70FFBE55, 0x34FF8C24, 0x00FF7A18},
+                new float[]{0f, 0.42f, 1f},
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawCircle(centerX, haloCy, haloR, candleGlowPaint);
+
+        // 2. Wax shaft (stretched smoothly to today's remaining burn height)
+        bitmapPaint.setAlpha(255);
+        destRect.set(leftX, shaftTopY, leftX + baseW, shaftBottomY);
+        canvas.drawBitmap(candleShaftBitmap, null, destRect, bitmapPaint);
+
+        // 3. Spruce pine wreath, red berries, pine cone & lower candle base
+        destRect.set(leftX, baseTopY, leftX + baseW, bottomY);
+        canvas.drawBitmap(candleBaseBitmap, null, destRect, bitmapPaint);
+
+        // 4. Classic Danish 1-24 crimson serif numbers & tick marks clipped to remaining wax
+        if (isDecember || true) {
+            canvas.save();
+            float clipTop = shaftTopY + topH * 0.14f;
+            float clipBot = baseTopY + baseH * 0.22f;
+            canvas.clipRect(leftX + baseW * 0.24f, clipTop, leftX + baseW * 0.76f, clipBot);
+
+            float rowStep = fullShaftH / 24.4f;
+            float textSize = Math.max(dp(7.5f), rowStep * 0.80f);
+            candleNumPaint.setTextSize(textSize);
+            candleTickPaint.setStrokeWidth(Math.max(1f, dp(0.7f)));
+            float tickInner = baseW * 0.085f;
+            float tickOuter = baseW * 0.135f;
+
+            // Anchor number 24 right above the spruce wreath; numbers 1..24 march upward
+            float num24BaselineY = clipBot - rowStep * 0.35f;
+            for (int d = 1; d <= 24; d++) {
+                float y = num24BaselineY - (24 - d) * rowStep;
+                if (y < clipTop - textSize || y > clipBot + textSize) continue;
+                String label = String.valueOf(d);
+                canvas.drawText(label, centerX, y, candleNumPaint);
+                float tickY = y - textSize * 0.33f;
+                canvas.drawLine(centerX - tickOuter, tickY, centerX - tickInner, tickY, candleTickPaint);
+                canvas.drawLine(centerX + tickInner, tickY, centerX + tickOuter, tickY, candleTickPaint);
+            }
+            canvas.restore();
+        }
+
+        // 5. Melted glowing concave top rim & charred wick
+        destRect.set(leftX, topRimY, leftX + baseW, topRimY + topH);
+        canvas.drawBitmap(candleTopBitmap, null, destRect, bitmapPaint);
+
+        // 6. Warm translucent subsurface amber glow inside the upper wax below the flame
+        float waxGlowR = baseW * 0.30f;
+        candleGlowPaint.setShader(new RadialGradient(
+                centerX, topRimY + topH * 0.55f, waxGlowR,
+                new int[]{0x48FFB84D, 0x1CFF8C1A, 0x00FF8C1A},
+                new float[]{0f, 0.55f, 1f},
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawCircle(centerX, topRimY + topH * 0.55f, waxGlowR, candleGlowPaint);
+
+        // 7. Real studio-photographed dancing flame pivoted cleanly at the wick tip
+        canvas.save();
+        canvas.translate(centerX, wickTipY + flameH * 0.06f);
+        canvas.rotate(swayDeg);
+        canvas.scale(flameScaleX, flameScaleY);
+        bitmapPaint.setAlpha(Math.max(225, Math.min(255, Math.round(244 + flicker * 140))));
+        destRect.set(-flameW * 0.5f, -flameH * 0.88f, flameW * 0.5f, flameH * 0.12f);
+        canvas.drawBitmap(candleFlameBitmap, null, destRect, bitmapPaint);
+        canvas.restore();
     }
 
     private void drawFlakeLayers(Canvas canvas, int minLayer, int maxLayer) {

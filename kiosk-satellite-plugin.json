@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "christmas-frame",
   "name": "Christmas Frame Overlay",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "minAndroidSdk": 26,
   "entryClass": "me.jxl.kiosk.plugins.christmasframe.ChristmasFramePlugin",
   "description": "Native lightweight winter and Christmas frame overlay for Kiosk Satellite screensavers with snowy edges, breaking icicles, and organic snowfall with natural pauses.",
@@ -160,6 +160,65 @@
       "step": 5,
       "group": "Performance",
       "description": "30 FPS is recommended for smooth, low-CPU rendering on Raspberry Pi 4."
+    },
+    {
+      "key": "showCalendarCandle",
+      "type": "boolean",
+      "title": "Show Danish calendar candle",
+      "default": true,
+      "group": "Kalenderlys",
+      "description": "Photorealistic transparent Danish calendar candle (1-24 Dec) with a living flickering flame floating over your photos."
+    },
+    {
+      "key": "candlePosition",
+      "type": "select",
+      "title": "Candle position",
+      "default": "Nederst højre",
+      "options": [
+        "Nederst højre",
+        "Nederst venstre",
+        "Nederst midt",
+        "Øverst højre",
+        "Øverst venstre"
+      ],
+      "group": "Kalenderlys",
+      "description": "Corner or edge where the floating calendar candle is placed."
+    },
+    {
+      "key": "candleSize",
+      "type": "select",
+      "title": "Candle size",
+      "default": "Medium",
+      "options": [
+        "Lille",
+        "Medium",
+        "Stor",
+        "Ekstra stor"
+      ],
+      "group": "Kalenderlys",
+      "description": "Display size of the floating calendar candle."
+    },
+    {
+      "key": "candleOffsetX",
+      "type": "number",
+      "title": "Candle horizontal margin (dp)",
+      "default": 20,
+      "min": 0,
+      "max": 260,
+      "step": 4,
+      "group": "Kalenderlys",
+      "description": "Horizontal inset from the anchored screen edge."
+    },
+    {
+      "key": "candleOffsetY",
+      "type": "number",
+      "title": "Candle vertical margin (dp)",
+      "default": 24,
+      "min": 0,
+      "max": 260,
+      "step": 4,
+      "group": "Kalenderlys",
+      "description": "Vertical inset from the anchored screen edge."
     }
   ],
   "commands": [
@@ -181,6 +240,7 @@
     { "title": "Frame" },
     { "title": "Icicles" },
     { "title": "Appearance" },
-    { "title": "Performance" }
+    { "title": "Performance" },
+    { "title": "Kalenderlys" }
   ]
 }
