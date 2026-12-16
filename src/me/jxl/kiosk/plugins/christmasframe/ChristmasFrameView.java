@@ -896,37 +896,46 @@ public final class ChristmasFrameView extends View {
         destRect.set(leftX, baseTopY, leftX + baseW, bottomY);
         canvas.drawBitmap(candleBaseBitmap, null, destRect, bitmapPaint);
 
-        // 4. Classic Danish 1-24 crimson serif numbers & tick marks clipped to remaining wax
-        if (isDecember || true) {
-            canvas.save();
-            float clipTop = shaftTopY + topH * 0.14f;
-            float clipBot = baseTopY + baseH * 0.22f;
-            canvas.clipRect(leftX + baseW * 0.24f, clipTop, leftX + baseW * 0.76f, clipBot);
-
-            float rowStep = fullShaftH / 24.4f;
-            float textSize = Math.max(dp(7.5f), rowStep * 0.80f);
-            candleNumPaint.setTextSize(textSize);
-            candleTickPaint.setStrokeWidth(Math.max(1f, dp(0.7f)));
-            float tickInner = baseW * 0.085f;
-            float tickOuter = baseW * 0.135f;
-
-            // Anchor number 24 right above the spruce wreath; numbers 1..24 march upward
-            float num24BaselineY = clipBot - rowStep * 0.35f;
-            for (int d = 1; d <= 24; d++) {
-                float y = num24BaselineY - (24 - d) * rowStep;
-                if (y < clipTop - textSize || y > clipBot + textSize) continue;
-                String label = String.valueOf(d);
-                canvas.drawText(label, centerX, y, candleNumPaint);
-                float tickY = y - textSize * 0.33f;
-                canvas.drawLine(centerX - tickOuter, tickY, centerX - tickInner, tickY, candleTickPaint);
-                canvas.drawLine(centerX + tickInner, tickY, centerX + tickOuter, tickY, candleTickPaint);
-            }
-            canvas.restore();
-        }
-
-        // 5. Melted glowing concave top rim & charred wick
+        // 4. Melted glowing concave top rim & charred wick (drawn BEFORE numbers so numbers sit right up to the melted lip!)
         destRect.set(leftX, topRimY, leftX + baseW, topRimY + topH);
         canvas.drawBitmap(candleTopBitmap, null, destRect, bitmapPaint);
+
+        // 5. Classic Danish 1-24 crimson serif numbers & tick marks aligned directly to the melted front wax lip!
+        float meltedLipY = topRimY + topH * 0.42f;
+        float wreathTopY = baseTopY + baseH * 0.24f;
+        float visibleWaxSpan = Math.max(dp(12f), wreathTopY - meltedLipY);
+
+        canvas.save();
+        canvas.clipRect(leftX + baseW * 0.24f, meltedLipY, leftX + baseW * 0.76f, wreathTopY);
+
+        // Exact burn-aligned row spacing: remaining days (24 - burnedDays) fill the exact wax from meltedLipY to wreathTopY
+        float remainingDays = Math.max(0.6f, 24.0f - burnedDays);
+        float rowStep = visibleWaxSpan / (remainingDays + 0.45f);
+        // Clamp rowStep gently so numbers stay well-proportioned on both Dec 1 and Dec 24
+        float minStep = baseW * 0.068f;
+        float maxStep = baseW * 0.145f;
+        rowStep = Math.max(minStep, Math.min(maxStep, rowStep));
+
+        float textSize = Math.max(dp(7.5f), rowStep * 0.78f);
+        candleNumPaint.setTextSize(textSize);
+        candleTickPaint.setStrokeWidth(Math.max(1f, dp(0.7f)));
+        float tickInner = baseW * 0.088f;
+        float tickOuter = baseW * 0.138f;
+
+        // Position day numbers directly relative to burnedDays at meltedLipY:
+        // When burnedDays = 15.0 (Dec 16 08:00), day 16 sits cleanly right below meltedLipY;
+        // As the day progresses (15.0 -> 16.0), meltedLipY slowly melts down across day 16 toward day 17!
+        for (int d = 1; d <= 24; d++) {
+            float offsetDays = d - burnedDays; // 1.0 at start of day d, 0.0 when day d is fully burned
+            float baselineY = meltedLipY + offsetDays * rowStep;
+            if (baselineY < meltedLipY - textSize * 0.2f || baselineY > wreathTopY + textSize) continue;
+            String label = String.valueOf(d);
+            canvas.drawText(label, centerX, baselineY, candleNumPaint);
+            float tickY = baselineY - textSize * 0.33f;
+            canvas.drawLine(centerX - tickOuter, tickY, centerX - tickInner, tickY, candleTickPaint);
+            canvas.drawLine(centerX + tickInner, tickY, centerX + tickOuter, tickY, candleTickPaint);
+        }
+        canvas.restore();
 
         // 6. Warm translucent subsurface amber glow inside the upper wax below the flame
         float waxGlowR = baseW * 0.30f;

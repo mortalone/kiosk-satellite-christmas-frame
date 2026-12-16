@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "christmas-frame",
   "name": "Christmas Frame Overlay",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "minAndroidSdk": 26,
   "entryClass": "me.jxl.kiosk.plugins.christmasframe.ChristmasFramePlugin",
   "description": "Native lightweight winter and Christmas frame overlay for Kiosk Satellite screensavers with snowy edges, breaking icicles, and organic snowfall with natural pauses.",
