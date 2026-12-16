@@ -361,7 +361,7 @@ public final class ChristmasFramePlugin implements KioskPlugin {
 
     private void teardownFrame() {
         if (frameView != null) {
-            frameView.stopAnimation();
+            frameView.destroyBitmaps();
             removeOverlayView(frameView);
             if (lastMountedFrame == frameView) lastMountedFrame = null;
             frameView = null;
