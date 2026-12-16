@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "christmas-frame",
+  "name": "Christmas Frame Overlay",
+  "version": "0.1.0",
+  "minAndroidSdk": 26,
+  "entryClass": "me.jxl.kiosk.plugins.christmasframe.ChristmasFramePlugin",
+  "description": "Native lightweight winter and Christmas frame overlay for Kiosk Satellite screensavers with snowy edges, breaking icicles, and organic snowfall with natural pauses.",
+  "author": "mortalone",
+  "license": "MIT",
+  "capabilities": [
+    "overlay",
+    "host.read"
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "type": "boolean",
+      "title": "Enable Christmas Frame",
+      "default": true,
+      "group": "General",
+      "description": "Master switch for the winter frame overlay."
+    },
+    {
+      "key": "overlayTarget",
+      "type": "select",
+      "title": "Show overlay on",
+      "default": "Screensaver only",
+      "options": [
+        "Screensaver only",
+        "Screensaver + Fotoo",
+        "Always (Screensaver + Dashboards)"
+      ],
+      "group": "General",
+      "description": "Choose when the Christmas frame overlay is active."
+    },
+    {
+      "key": "visibilityEntity",
+      "type": "entity",
+      "includeHidden": true,
+      "title": "Visibility entity (optional)",
+      "default": "",
+      "group": "Visibility",
+      "description": "Optional HA entity to gate visibility (leave empty to always allow)."
+    },
+    {
+      "key": "visibilityCondition",
+      "type": "select",
+      "title": "Visibility condition",
+      "default": "Equals",
+      "options": [
+        "Equals",
+        "Not equals",
+        "Not empty"
+      ],
+      "group": "Visibility",
+      "description": "How to evaluate the visibility entity."
+    },
+    {
+      "key": "visibilityValue",
+      "type": "string",
+      "title": "Visibility value",
+      "default": "on",
+      "group": "Visibility",
+      "description": "Expected state value (e.g. on)."
+    },
+    {
+      "key": "snowMode",
+      "type": "select",
+      "title": "Snowfall mode",
+      "default": "Naturlig (med pauser)",
+      "options": [
+        "Naturlig (med pauser)",
+        "Altid let sne",
+        "Altid tæt sne",
+        "Ingen sne"
+      ],
+      "group": "Snow",
+      "description": "Natural mode smoothly cycles between calm pauses, light snow, steady snow, and gentle flurries."
+    },
+    {
+      "key": "snowIntensity",
+      "type": "number",
+      "title": "Max snowflakes",
+      "default": 75,
+      "min": 15,
+      "max": 180,
+      "step": 5,
+      "group": "Snow",
+      "description": "Maximum simultaneous snowflakes during peaks."
+    },
+    {
+      "key": "showSnowEdges",
+      "type": "boolean",
+      "title": "Show snowy frame edges",
+      "default": true,
+      "group": "Frame",
+      "description": "Draw soft organic snow drifts along the top edge and bottom corners."
+    },
+    {
+      "key": "edgeSize",
+      "type": "select",
+      "title": "Snow edge size",
+      "default": "Medium",
+      "options": [
+        "Lille",
+        "Medium",
+        "Stor"
+      ],
+      "group": "Frame",
+      "description": "Thickness of the snowy frame borders."
+    },
+    {
+      "key": "showIcicles",
+      "type": "boolean",
+      "title": "Show top icicles",
+      "default": true,
+      "group": "Icicles",
+      "description": "Draw glistening icicles hanging along the top edge."
+    },
+    {
+      "key": "iciclesBreak",
+      "type": "boolean",
+      "title": "Breaking & falling icicles",
+      "default": true,
+      "group": "Icicles",
+      "description": "Randomly crack, drop, shatter, and slowly regrow individual icicles."
+    },
+    {
+      "key": "icicleBreakIntervalSec",
+      "type": "number",
+      "title": "Avg. icicle break interval (sec)",
+      "default": 35,
+      "min": 10,
+      "max": 180,
+      "step": 5,
+      "group": "Icicles",
+      "description": "Average time in seconds between breaking icicle events."
+    },
+    {
+      "key": "opacity",
+      "type": "number",
+      "title": "Overall opacity (%)",
+      "default": 85,
+      "min": 20,
+      "max": 100,
+      "step": 5,
+      "group": "Appearance",
+      "description": "Overall transparency of the frame, icicles, and snow."
+    },
+    {
+      "key": "targetFps",
+      "type": "number",
+      "title": "Animation FPS cap",
+      "default": 30,
+      "min": 15,
+      "max": 60,
+      "step": 5,
+      "group": "Performance",
+      "description": "30 FPS is recommended for smooth, low-CPU rendering on Raspberry Pi 4."
+    }
+  ],
+  "commands": [
+    {
+      "name": "dropIcicleNow",
+      "title": "Break an icicle now",
+      "description": "Triggers a random icicle to crack and fall immediately."
+    },
+    {
+      "name": "triggerSnowFlurry",
+      "title": "Trigger snow flurry",
+      "description": "Switches the weather cycle into a gentle snow flurry."
+    }
+  ]
+}
