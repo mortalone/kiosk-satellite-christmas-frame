@@ -268,15 +268,10 @@ public final class ChristmasFrameView extends View {
     private void loadBundledAssets() {
         for (int i = 0; i < topSnowEdgeFrac.length; i++) topSnowEdgeFrac[i] = 0.55f;
 
-        if (packagePath.isEmpty()) {
-            assetSummary = "assets=no_pkg_path";
-            return;
-        }
-
-        File pkgFile = new File(packagePath);
+        File pkgFile = packagePath.isEmpty() ? null : new File(packagePath);
         ZipFile zip = null;
         try {
-            if (pkgFile.isFile()) {
+            if (pkgFile != null && pkgFile.isFile()) {
                 zip = new ZipFile(pkgFile);
             }
 
@@ -316,17 +311,21 @@ public final class ChristmasFrameView extends View {
     private static Bitmap decodeAsset(File pkgFile, ZipFile zip, String entryPath) {
         InputStream in = null;
         try {
-            if (zip != null) {
-                ZipEntry entry = zip.getEntry(entryPath);
-                if (entry == null) return null;
-                in = zip.getInputStream(entry);
-            } else if (pkgFile.isDirectory()) {
-                File f = new File(pkgFile, entryPath);
-                if (!f.isFile()) return null;
-                in = new FileInputStream(f);
-            } else {
-                return null;
+            // 1. Primary: load directly from plugin.jar via DexClassLoader
+            ClassLoader cl = ChristmasFrameView.class.getClassLoader();
+            if (cl != null) {
+                in = cl.getResourceAsStream(entryPath);
             }
+            // 2. Fallback: load from packagePath ZIP or extracted directory
+            if (in == null && zip != null) {
+                ZipEntry entry = zip.getEntry(entryPath);
+                if (entry != null) in = zip.getInputStream(entry);
+            }
+            if (in == null && pkgFile != null && pkgFile.isDirectory()) {
+                File f = new File(pkgFile, entryPath);
+                if (f.isFile()) in = new FileInputStream(f);
+            }
+            if (in == null) return null;
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
             return BitmapFactory.decodeStream(in, null, opts);

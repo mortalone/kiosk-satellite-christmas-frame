@@ -69,6 +69,11 @@ with tempfile.TemporaryDirectory(prefix=f'ks-{manifest["id"]}-') as td:
     with zipfile.ZipFile(plugin_jar, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(dex.glob("*.dex")):
             z.write(f, f.name)
+        assets_dir = project / "assets"
+        if assets_dir.is_dir():
+            for asset in sorted(assets_dir.rglob("*")):
+                if asset.is_file():
+                    z.write(asset, asset.relative_to(project).as_posix())
 
     package = out / f'{manifest["id"]}-{manifest["version"]}.zip'
     with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as z:
