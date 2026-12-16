@@ -75,6 +75,11 @@ with tempfile.TemporaryDirectory(prefix=f'ks-{manifest["id"]}-') as td:
         z.writestr("kiosk-satellite-plugin.json", manifest_bytes)
         z.write(plugin_jar, "plugin.jar")
         z.write(ROOT / "LICENSE", "LICENSE")
+        assets_dir = project / "assets"
+        if assets_dir.is_dir():
+            for asset in sorted(assets_dir.rglob("*")):
+                if asset.is_file():
+                    z.write(asset, asset.relative_to(project).as_posix())
 
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
     (out / (package.name + ".sha256")).write_text(f"{digest}  {package.name}\n")

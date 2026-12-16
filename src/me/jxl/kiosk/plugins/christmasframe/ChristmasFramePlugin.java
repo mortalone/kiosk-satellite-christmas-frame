@@ -343,8 +343,15 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         if (context == null) return;
         if (frameView == null) {
             removeStaleFrame();
-            frameView = new ChristmasFrameView(context, (phase, flakes, broken) ->
-                    publishTelemetry("SHOWN|" + phase + "|flakes=" + flakes + "|broken=" + broken));
+            String pkgPath = "";
+            if (host != null) {
+                try {
+                    String p = host.packagePath();
+                    if (p != null) pkgPath = p;
+                } catch (Throwable ignored) {}
+            }
+            frameView = new ChristmasFrameView(context, pkgPath, (phase, flakes, broken, assetSummary) ->
+                    publishTelemetry("SHOWN|" + phase + "|flakes=" + flakes + "|broken=" + broken + "|" + assetSummary));
             frameView.configure(snowMode, snowIntensity, showSnowEdges, edgeSize,
                     showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps);
             if (addFullScreenOverlay(frameView)) {
