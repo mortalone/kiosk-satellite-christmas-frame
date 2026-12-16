@@ -1,4 +1,4 @@
-## Christmas Frame Overlay v0.3.1
+## Christmas Frame Overlay v0.3.2
 
-- Fix PNG asset loading inside Kiosk Satellite: pack `assets/*.png` directly inside `plugin.jar` and load via `ClassLoader.getResourceAsStream()` (with ZIP/directory fallback).
-- Add missing `"entities"` capability so all two-way Home Assistant switches, selects, and `juleramme_telemetri` register automatically in Home Assistant.
+- Fix Kiosk Satellite Plugin Manager rejection (`plugin.jar must contain only DEX files`): all 17 photorealistic RGBA WebP winter textures are now embedded directly inside compiled DEX (`BakedWinterAssets.java`), keeping `plugin.jar` 100% DEX-only while guaranteeing instant zero-path asset loading!
+- Keep `"entities"` capability for full two-way Home Assistant controls and `juleramme_telemetri`.

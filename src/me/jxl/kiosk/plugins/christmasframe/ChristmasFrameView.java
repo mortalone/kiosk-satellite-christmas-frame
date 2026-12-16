@@ -268,25 +268,19 @@ public final class ChristmasFrameView extends View {
     private void loadBundledAssets() {
         for (int i = 0; i < topSnowEdgeFrac.length; i++) topSnowEdgeFrac[i] = 0.55f;
 
-        File pkgFile = packagePath.isEmpty() ? null : new File(packagePath);
-        ZipFile zip = null;
         try {
-            if (pkgFile != null && pkgFile.isFile()) {
-                zip = new ZipFile(pkgFile);
-            }
-
-            topSnowBitmap = decodeAsset(pkgFile, zip, "assets/top_snow.png");
-            bottomSnowBitmap = decodeAsset(pkgFile, zip, "assets/bottom_snow.png");
+            topSnowBitmap = BakedWinterAssets.decode("top_snow");
+            bottomSnowBitmap = BakedWinterAssets.decode("bottom_snow");
 
             loadedIcicleSprites = 0;
             for (int i = 0; i < ICICLE_SPRITE_COUNT; i++) {
-                icicleSprites[i] = decodeAsset(pkgFile, zip, "assets/icicle_" + i + ".png");
+                icicleSprites[i] = BakedWinterAssets.decode("icicle_" + i);
                 if (icicleSprites[i] != null) loadedIcicleSprites++;
             }
 
             loadedFlakeSprites = 0;
             for (int i = 0; i < FLAKE_SPRITE_COUNT; i++) {
-                flakeSprites[i] = decodeAsset(pkgFile, zip, "assets/flake_" + i + ".png");
+                flakeSprites[i] = BakedWinterAssets.decode("flake_" + i);
                 if (flakeSprites[i] != null) loadedFlakeSprites++;
             }
 
@@ -294,47 +288,13 @@ public final class ChristmasFrameView extends View {
                 scanTopSnowAlphaContour(topSnowBitmap);
             }
 
-            assetSummary = "png="
+            assetSummary = "webp="
                     + (topSnowBitmap != null ? "top+" : "")
                     + (bottomSnowBitmap != null ? "bot+" : "")
                     + loadedIcicleSprites + "ic+"
                     + loadedFlakeSprites + "fl";
         } catch (Throwable t) {
-            assetSummary = "png_err=" + t.getClass().getSimpleName();
-        } finally {
-            if (zip != null) {
-                try { zip.close(); } catch (Throwable ignored) {}
-            }
-        }
-    }
-
-    private static Bitmap decodeAsset(File pkgFile, ZipFile zip, String entryPath) {
-        InputStream in = null;
-        try {
-            // 1. Primary: load directly from plugin.jar via DexClassLoader
-            ClassLoader cl = ChristmasFrameView.class.getClassLoader();
-            if (cl != null) {
-                in = cl.getResourceAsStream(entryPath);
-            }
-            // 2. Fallback: load from packagePath ZIP or extracted directory
-            if (in == null && zip != null) {
-                ZipEntry entry = zip.getEntry(entryPath);
-                if (entry != null) in = zip.getInputStream(entry);
-            }
-            if (in == null && pkgFile != null && pkgFile.isDirectory()) {
-                File f = new File(pkgFile, entryPath);
-                if (f.isFile()) in = new FileInputStream(f);
-            }
-            if (in == null) return null;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            return BitmapFactory.decodeStream(in, null, opts);
-        } catch (Throwable ignored) {
-            return null;
-        } finally {
-            if (in != null) {
-                try { in.close(); } catch (Throwable ignored) {}
-            }
+            assetSummary = "webp_err=" + t.getClass().getSimpleName();
         }
     }
 
