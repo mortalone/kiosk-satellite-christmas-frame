@@ -165,7 +165,10 @@ public final class CelebrationRenderer {
     // Optional photorealistic embedded New Year assets
     private Bitmap nyBordbombeBitmap;
     private Bitmap nyGarlandTopBitmap;
+    private Bitmap nyClockBitmap;
+    private Bitmap nyChampagneBitmap;
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint serifTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final RectF destRect = new RectF();
 
     // Reusable drawing objects
@@ -188,6 +191,8 @@ public final class CelebrationRenderer {
         textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         subTextPaint.setTextAlign(Paint.Align.CENTER);
         subTextPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL));
+        serifTextPaint.setTextAlign(Paint.Align.CENTER);
+        serifTextPaint.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
     }
 
     public static String themeName(int theme) {
@@ -202,9 +207,11 @@ public final class CelebrationRenderer {
         }
     }
 
-    public void setAssets(Bitmap bordbombe, Bitmap garlandTop) {
+    public void setAssets(Bitmap bordbombe, Bitmap garlandTop, Bitmap antiqueClock, Bitmap champagneFlute) {
         this.nyBordbombeBitmap = bordbombe;
         this.nyGarlandTopBitmap = garlandTop;
+        this.nyClockBitmap = antiqueClock;
+        this.nyChampagneBitmap = champagneFlute;
     }
 
     public void setCountdownRaw(String raw) {
@@ -415,6 +422,9 @@ public final class CelebrationRenderer {
         // 10. Blazing handheld New Year sparklers (stjernekastere / kastestjerner) in party mode
         if (theme == THEME_NEWYEAR_PARTY) {
             drawSparklersAndSparks(canvas, w, h, dp, dt, elapsedSec, widgetPosition);
+            drawAntiqueClock(canvas, w, h, dp, elapsedSec, widgetPosition, widgetSize, showEdges, edgeSize);
+            drawChampagneToast(canvas, w, h, dp, elapsedSec, widgetPosition, forcedMode);
+            drawHappyNewYearBanner(canvas, w, h, dp, elapsedSec, showEdges, edgeSize, forcedMode);
         }
     }
 
@@ -1483,6 +1493,319 @@ public final class CelebrationRenderer {
         }
         fillPaint.setColor(0xFFFFFFFF);
         canvas.drawCircle(tipX, tipY, dp * 4.4f * pulse, fillPaint);
+    }
+
+    // --- Antique Brass Clock Countdown (Nytår Fest!) ---
+
+    private void drawAntiqueClock(Canvas canvas, int w, int h, float dp, float elapsedSec,
+                                  String widgetPosition, String widgetSize,
+                                  boolean showEdges, String edgeSize) {
+        Calendar now = Calendar.getInstance();
+        int month = now.get(Calendar.MONTH);
+        int day = now.get(Calendar.DAY_OF_MONTH);
+        int hour = now.get(Calendar.HOUR_OF_DAY);
+        int minute = now.get(Calendar.MINUTE);
+        int second = now.get(Calendar.SECOND);
+        int millis = now.get(Calendar.MILLISECOND);
+
+        boolean isPostMidnight = (month == Calendar.JANUARY && day <= 2);
+        long remMs = -1L;
+        if (month == Calendar.DECEMBER && day == 31) {
+            Calendar midnight = Calendar.getInstance();
+            midnight.set(now.get(Calendar.YEAR) + 1, Calendar.JANUARY, 1, 0, 0, 0);
+            midnight.set(Calendar.MILLISECOND, 0);
+            remMs = Math.max(0L, midnight.getTimeInMillis() - now.getTimeInMillis());
+        }
+        boolean finalMinute = (remMs >= 0L && remMs <= 60_000L);
+        boolean finalTen = (remMs >= 0L && remMs <= 10_000L);
+
+        boolean widgetLeft = widgetPosition != null && widgetPosition.contains("venstre");
+        float scale = "Lille".equals(edgeSize) ? 0.72f : ("Stor".equals(edgeSize) ? 1.25f : 1.0f);
+        float garlandOffset = showEdges ? Math.min(h * 0.14f, dp * 64f * scale) : dp * 16f;
+        float sizeMult = sizeMultiplier(widgetSize);
+        float baseDiam = Math.min(w * 0.16f, dp * 116f) * sizeMult;
+        if (finalMinute) baseDiam *= 1.12f;
+        float r = baseDiam * 0.5f;
+
+        float marginX = Math.max(dp * 18f, w * 0.025f);
+        float cx = widgetLeft ? (w - marginX - r) : (marginX + r);
+        float cy = garlandOffset + r + dp * 12f;
+
+        // Pulsing warm antique gold aura (intensifies during final 60 seconds!)
+        float pulse = finalMinute
+                ? (0.85f + 0.30f * (float) Math.sin(elapsedSec * 9f))
+                : (0.88f + 0.12f * (float) Math.sin(elapsedSec * 2.1f));
+        float haloR = r * (finalMinute ? 1.48f : 1.28f) * pulse;
+        glowPaint.setShader(new RadialGradient(
+                cx, cy, haloR,
+                new int[]{finalMinute ? 0x99FFD54F : 0x55E6BE5C,
+                          finalMinute ? 0x44FF9100 : 0x1EFFB74D,
+                          0x00000000},
+                new float[]{0f, 0.55f, 1f},
+                Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, haloR, glowPaint);
+
+        if (nyClockBitmap != null && !nyClockBitmap.isRecycled()) {
+            bitmapPaint.setAlpha(255);
+            destRect.set(cx - r, cy - r, cx + r, cy + r);
+            canvas.drawBitmap(nyClockBitmap, null, destRect, bitmapPaint);
+        } else {
+            // Fallback vector antique dial
+            fillPaint.setColor(0xFFF6EEDB);
+            canvas.drawCircle(cx, cy, r * 0.90f, fillPaint);
+            strokePaint.setColor(0xFFD4AF37);
+            strokePaint.setStrokeWidth(dp * 4f);
+            canvas.drawCircle(cx, cy, r * 0.90f, strokePaint);
+        }
+
+        // Live animated antique hands using exact current time
+        float secSmooth = second + millis / 1000f;
+        float minSmooth = minute + secSmooth / 60f;
+        float hourSmooth = (hour % 12) + minSmooth / 60f;
+
+        // Hour hand (ornate dark bronze)
+        float hAng = (float) Math.toRadians(hourSmooth * 30f - 90f);
+        strokePaint.setColor(0xFF1E1A16);
+        strokePaint.setStrokeWidth(Math.max(2.6f, r * 0.085f));
+        canvas.drawLine(cx - (float) Math.cos(hAng) * r * 0.12f,
+                        cy - (float) Math.sin(hAng) * r * 0.12f,
+                        cx + (float) Math.cos(hAng) * r * 0.44f,
+                        cy + (float) Math.sin(hAng) * r * 0.44f, strokePaint);
+
+        // Minute hand (slender antique dark bronze)
+        float mAng = (float) Math.toRadians(minSmooth * 6f - 90f);
+        strokePaint.setColor(0xFF1E1A16);
+        strokePaint.setStrokeWidth(Math.max(1.8f, r * 0.056f));
+        canvas.drawLine(cx - (float) Math.cos(mAng) * r * 0.14f,
+                        cy - (float) Math.sin(mAng) * r * 0.14f,
+                        cx + (float) Math.cos(mAng) * r * 0.62f,
+                        cy + (float) Math.sin(mAng) * r * 0.62f, strokePaint);
+
+        // Second hand (gold-crimson slender sweep)
+        float sAng = (float) Math.toRadians(secSmooth * 6f - 90f);
+        strokePaint.setColor(0xFFC62828);
+        strokePaint.setStrokeWidth(Math.max(1.2f, r * 0.028f));
+        canvas.drawLine(cx - (float) Math.cos(sAng) * r * 0.18f,
+                        cy - (float) Math.sin(sAng) * r * 0.18f,
+                        cx + (float) Math.cos(sAng) * r * 0.68f,
+                        cy + (float) Math.sin(sAng) * r * 0.68f, strokePaint);
+
+        // Center antique brass cap
+        fillPaint.setColor(0xFFE6BE5C);
+        canvas.drawCircle(cx, cy, Math.max(2.5f, r * 0.07f), fillPaint);
+        fillPaint.setColor(0xFF3E2F1A);
+        canvas.drawCircle(cx, cy, Math.max(1.2f, r * 0.03f), fillPaint);
+
+        // Label beneath the clock: dramatic 10..1 final countdown or crisp time pill
+        float pillW = Math.max(dp * 86f, r * 1.48f);
+        float pillH = dp * 24f;
+        float pillTop = cy + r + dp * 8f;
+        if (finalTen && remMs > 0L) {
+            int secsLeft = Math.max(1, (int) Math.ceil(remMs / 1000.0));
+            String bigNum = String.valueOf(secsLeft);
+            float pop = 1.0f + 0.22f * ((remMs % 1000L) / 1000f);
+            serifTextPaint.setTextSize(dp * 44f * pop);
+            serifTextPaint.setColor(0xAA000000);
+            canvas.drawText(bigNum, cx + dp * 2f, pillTop + dp * 38f + dp * 2f, serifTextPaint);
+            serifTextPaint.setColor(0xFFFFE082);
+            canvas.drawText(bigNum, cx, pillTop + dp * 38f, serifTextPaint);
+        } else {
+            String lbl = isPostMidnight
+                    ? "GODT NYTÅR!"
+                    : String.format(Locale.US, "%02d:%02d:%02d", hour, minute, second);
+            rect.set(cx - pillW * 0.5f, pillTop, cx + pillW * 0.5f, pillTop + pillH);
+            fillPaint.setColor(0xB80E1320);
+            canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, fillPaint);
+            strokePaint.setColor(0xAAE6BE5C);
+            strokePaint.setStrokeWidth(Math.max(1f, dp * 1.2f));
+            canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, strokePaint);
+            textPaint.setColor(isPostMidnight ? 0xFFFFE082 : 0xFFFFFFFF);
+            textPaint.setTextSize(pillH * (isPostMidnight ? 0.44f : 0.54f));
+            float ty = pillTop + pillH * 0.5f - (textPaint.descent() + textPaint.ascent()) * 0.5f;
+            canvas.drawText(lbl, cx, ty, textPaint);
+        }
+    }
+
+    // --- Animated Clinking Champagne Flutes Toast (around midnight & manual preview) ---
+
+    private void drawChampagneToast(Canvas canvas, int w, int h, float dp, float elapsedSec,
+                                    String widgetPosition, boolean forcedMode) {
+        if (nyChampagneBitmap == null || nyChampagneBitmap.isRecycled()) return;
+        Calendar now = Calendar.getInstance();
+        int month = now.get(Calendar.MONTH);
+        int day = now.get(Calendar.DAY_OF_MONTH);
+        int hour = now.get(Calendar.HOUR_OF_DAY);
+        int minute = now.get(Calendar.MINUTE);
+
+        boolean midnightWindow = (month == Calendar.DECEMBER && day == 31 && hour == 23 && minute >= 45)
+                || (month == Calendar.JANUARY && day == 1 && hour < 2);
+        if (!forcedMode && !midnightWindow) return;
+
+        boolean widgetLeft = widgetPosition != null && widgetPosition.contains("venstre");
+        float glassH = Math.min(h * 0.22f, dp * 136f);
+        float glassW = glassH * (nyChampagneBitmap.getWidth() / Math.max(1f, (float) nyChampagneBitmap.getHeight()));
+
+        // Place gently inward from the lower corner opposite the bordbombe
+        float anchorX = widgetLeft ? (w * 0.78f) : (w * 0.22f);
+        float anchorY = h - dp * 26f - glassH * 0.5f;
+
+        // Smooth 5.5s clink cycle: glide in -> clink flash -> pull back
+        float cycle = (elapsedSec % 5.5f) / 5.5f;
+        float approach;
+        if (cycle < 0.30f) {
+            float t = cycle / 0.30f;
+            approach = t * t * (3f - 2f * t);
+        } else if (cycle < 0.42f) {
+            approach = 1f;
+        } else if (cycle < 0.75f) {
+            float t = (cycle - 0.42f) / 0.33f;
+            approach = 1f - (t * t * (3f - 2f * t));
+        } else {
+            approach = 0f;
+        }
+
+        float floatY = (float) Math.sin(elapsedSec * 1.6f) * dp * 4.5f;
+        float halfSep = dp * (36f - 18f * approach);
+        float extraTilt = 5.5f * approach;
+
+        bitmapPaint.setAlpha(248);
+
+        // Left champagne flute (tilted right toward center)
+        canvas.save();
+        canvas.translate(anchorX - halfSep, anchorY + floatY);
+        canvas.rotate(extraTilt);
+        destRect.set(-glassW * 0.5f, -glassH * 0.5f, glassW * 0.5f, glassH * 0.5f);
+        canvas.drawBitmap(nyChampagneBitmap, null, destRect, bitmapPaint);
+        canvas.restore();
+
+        // Right champagne flute (horizontally mirrored, tilted left toward center)
+        canvas.save();
+        canvas.translate(anchorX + halfSep, anchorY + floatY);
+        canvas.scale(-1f, 1f);
+        canvas.rotate(extraTilt);
+        destRect.set(-glassW * 0.5f, -glassH * 0.5f, glassW * 0.5f, glassH * 0.5f);
+        canvas.drawBitmap(nyChampagneBitmap, null, destRect, bitmapPaint);
+        canvas.restore();
+
+        // Golden sparkle burst at the clink moment!
+        if (cycle >= 0.28f && cycle <= 0.58f) {
+            float bt = (cycle - 0.28f) / 0.30f;
+            float alphaFrac = (float) Math.sin(bt * Math.PI);
+            float clinkX = anchorX;
+            float clinkY = anchorY + floatY - glassH * 0.36f;
+            float haloR = dp * (22f + 26f * bt);
+            int a = Math.round(235f * alphaFrac);
+            glowPaint.setShader(new RadialGradient(
+                    clinkX, clinkY, haloR,
+                    new int[]{(0x00FFFFFF) | (a << 24),
+                              (0x00FFE082) | ((a / 2) << 24),
+                              0x00FFD54F},
+                    new float[]{0f, 0.40f, 1f},
+                    Shader.TileMode.CLAMP));
+            canvas.drawCircle(clinkX, clinkY, haloR, glowPaint);
+
+            strokePaint.setColor((0x00FFF8E1) | (a << 24));
+            strokePaint.setStrokeWidth(Math.max(1.2f, dp * 1.9f * alphaFrac));
+            float rayLen = dp * (12f + 18f * bt);
+            for (int k = 0; k < 8; k++) {
+                float ang = (float) (k * Math.PI * 0.25 + bt * 0.3f);
+                float rl = (k % 2 == 0) ? rayLen : rayLen * 0.55f;
+                canvas.drawLine(clinkX, clinkY,
+                        clinkX + (float) Math.cos(ang) * rl,
+                        clinkY + (float) Math.sin(ang) * rl, strokePaint);
+            }
+        }
+    }
+
+    // --- Animated Luxury Gold "HAPPY NEW YEAR" / "GODT NYTÅR YYYY" Banner ---
+
+    private void drawHappyNewYearBanner(Canvas canvas, int w, int h, float dp, float elapsedSec,
+                                        boolean showEdges, String edgeSize, boolean forcedMode) {
+        Calendar now = Calendar.getInstance();
+        int month = now.get(Calendar.MONTH);
+        int day = now.get(Calendar.DAY_OF_MONTH);
+        int year = now.get(Calendar.YEAR);
+        int targetYear = (month == Calendar.DECEMBER) ? (year + 1) : year;
+        boolean isMidnightParty = (month == Calendar.JANUARY && day <= 2);
+
+        float alphaFrac = 1.0f;
+        if (!forcedMode && !isMidnightParty) {
+            // Dec 31 daytime/evening: gracefully fade in for ~9s every ~22s
+            float cyc = elapsedSec % 22f;
+            if (cyc > 11f) return;
+            if (cyc < 1.8f) alphaFrac = cyc / 1.8f;
+            else if (cyc > 9.2f) alphaFrac = (11f - cyc) / 1.8f;
+            else alphaFrac = 1.0f;
+        }
+        int alpha = Math.max(0, Math.min(255, Math.round(alphaFrac * 255f)));
+        if (alpha < 6) return;
+
+        float scale = "Lille".equals(edgeSize) ? 0.72f : ("Stor".equals(edgeSize) ? 1.25f : 1.0f);
+        float topY = showEdges ? Math.min(h * 0.17f, dp * 86f * scale) : dp * 46f;
+        float floatY = (float) Math.sin(elapsedSec * 1.4f) * dp * 3.0f;
+        float breathe = 1.0f + 0.025f * (float) Math.sin(elapsedSec * 2.1f);
+        float cx = w * 0.5f;
+        float baseY = topY + dp * 42f + floatY;
+
+        String mainText = "HAPPY NEW YEAR";
+        String subText = "GODT NYTÅR " + targetYear;
+        float mainSize = Math.min(w * 0.056f, dp * 46f) * breathe;
+        float subSize = mainSize * 0.44f;
+
+        // Soft ambient glow behind lettering
+        glowPaint.setShader(new RadialGradient(
+                cx, baseY - mainSize * 0.25f, mainSize * 5.2f,
+                new int[]{(0x00FFD54F) | (Math.round(alpha * 0.22f) << 24),
+                          (0x00000000)},
+                new float[]{0f, 1f},
+                Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, baseY - mainSize * 0.25f, mainSize * 5.2f, glowPaint);
+
+        // Drop shadow pass
+        serifTextPaint.setShader(null);
+        serifTextPaint.setTextSize(mainSize);
+        serifTextPaint.setColor((0x00000000) | (Math.round(alpha * 0.75f) << 24));
+        canvas.drawText(mainText, cx + dp * 2.2f, baseY + dp * 2.4f, serifTextPaint);
+
+        // Live sweeping metallic champagne-gold-white gradient shimmer across the letters
+        float shimmerSpan = mainSize * 9.5f;
+        float shimmerPos = ((elapsedSec * 0.34f) % 1.6f) - 0.3f;
+        float gLeft = cx - shimmerSpan * 0.5f + shimmerSpan * shimmerPos;
+        serifTextPaint.setShader(new LinearGradient(
+                gLeft - mainSize * 2.2f, baseY - mainSize,
+                gLeft + mainSize * 2.2f, baseY,
+                new int[]{
+                        (0x00C99A2E) | (alpha << 24),
+                        (0x00FFE082) | (alpha << 24),
+                        (0x00FFFFFF) | (alpha << 24),
+                        (0x00FFD54F) | (alpha << 24),
+                        (0x00C99A2E) | (alpha << 24)
+                },
+                new float[]{0f, 0.32f, 0.50f, 0.68f, 1f},
+                Shader.TileMode.CLAMP));
+        canvas.drawText(mainText, cx, baseY, serifTextPaint);
+        serifTextPaint.setShader(null);
+
+        // Elegant Danish subtitle below
+        float subY = baseY + subSize * 1.28f;
+        textPaint.setTextSize(subSize);
+        textPaint.setColor((0x00000000) | (Math.round(alpha * 0.70f) << 24));
+        canvas.drawText(subText, cx + dp * 1.4f, subY + dp * 1.4f, textPaint);
+        textPaint.setColor((0x00FFF3C4) | (alpha << 24));
+        canvas.drawText(subText, cx, subY, textPaint);
+
+        // 4 subtle twinkling star glints framing the animated headline
+        float halfW = serifTextPaint.measureText(mainText) * 0.52f;
+        for (int i = 0; i < 4; i++) {
+            float sx = (i % 2 == 0) ? (cx - halfW - dp * 14f) : (cx + halfW + dp * 14f);
+            float sy = (i < 2) ? (baseY - mainSize * 0.65f) : (baseY + dp * 4f);
+            float tw = 0.45f + 0.55f * (float) Math.sin(elapsedSec * 3.8f + i * 1.6f);
+            float sr = dp * (5.5f + 3.5f * tw);
+            strokePaint.setColor((0x00FFF8E1) | (Math.round(alpha * tw) << 24));
+            strokePaint.setStrokeWidth(Math.max(1f, dp * 1.3f));
+            canvas.drawLine(sx - sr, sy, sx + sr, sy, strokePaint);
+            canvas.drawLine(sx, sy - sr, sx, sy + sr, strokePaint);
+        }
     }
 
     // --- Year-Round Countdown Card (Birthday / Anniversary / Event) ---

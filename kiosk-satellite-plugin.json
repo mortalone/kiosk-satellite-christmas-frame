@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "christmas-frame",
   "name": "Christmas Frame Overlay",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "minAndroidSdk": 26,
   "entryClass": "me.jxl.kiosk.plugins.christmasframe.ChristmasFramePlugin",
   "description": "Native lightweight seasonal overlay for Kiosk Satellite screensavers with Christmas snow & calendar candle, New Year fireworks & long-fuse bordbombe, and year-round HA calendar countdowns.",

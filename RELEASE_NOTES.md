@@ -1,3 +1,17 @@
+## Christmas Frame Overlay v0.5.2
+
+- **Antique Brass Clock Countdown (`Nytår (Fest!)`)**:
+  - Added a photorealistic ornate Victorian brass-and-gold clock face (`ny_antique_clock`) with crisp Roman numerals and live animated hour, minute, and crimson-gold second hands.
+  - Glows softly in the final 60 seconds before midnight (growing +12%) and displays a dramatic pulsing **`10`..`1`** countdown numeral in the final 10 seconds (or live `HH:MM:SS` / `GODT NYTÅR!`).
+- **Animated Clinking Champagne Toast**:
+  - Added photorealistic crystal champagne flutes (`ny_champagne`) that smoothly glide together, tilt, and clink with a golden sparkle burst every ~5.5 seconds around midnight (`23:45–02:00` in `Automatisk`, always visible in manual `Nytår (Fest!)` preview).
+- **Animated Luxury "HAPPY NEW YEAR" / "GODT NYTÅR YYYY" Banner**:
+  - Serif gold lettering with a live sweeping metallic champagne-gold-white shimmer, gentle breathing float, and twinkling star glints beneath the top garland (fades in gently every 22s during Dec 31 daytime/evening; continuously visible after midnight or in manual preview).
+- **Observability**:
+  - `juleramme_telemetri` now reports `+ny4` when all 4 photorealistic New Year WebP assets load cleanly.
+- **Compatibility**:
+  - Manifest remains strictly at 20 settings and 3 commands (all existing settings preserved on update).
+
 ## Christmas Frame Overlay v0.5.1
 
 - **Photorealistic New Year Artwork (embedded transparent WebP)**:
