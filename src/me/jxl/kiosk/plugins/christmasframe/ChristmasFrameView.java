@@ -55,6 +55,7 @@ public final class ChristmasFrameView extends View {
     private final String packagePath;
 
     // Configuration
+    private String themeMode = "Automatisk";
     private String snowMode = "Naturlig (med pauser)";
     private int maxSnowflakes = 75;
     private boolean showSnowEdges = true;
@@ -69,6 +70,8 @@ public final class ChristmasFrameView extends View {
     private String candleSize = "Medium";
     private int candleOffsetX = 20;
     private int candleOffsetY = 24;
+    private final CelebrationRenderer celebration = new CelebrationRenderer();
+    private int lastActiveTheme = CelebrationRenderer.THEME_CHRISTMAS;
 
     // Bundled photographic PNG/WebP assets
     private Bitmap topSnowBitmap;
@@ -201,11 +204,14 @@ public final class ChristmasFrameView extends View {
         scheduleNextIcicleBreak();
     }
 
-    public void configure(String snowMode, int maxSnowflakes, boolean showSnowEdges, String edgeSize,
+    public void configure(String themeMode, String countdownRaw,
+                          String snowMode, int maxSnowflakes, boolean showSnowEdges, String edgeSize,
                           boolean showIcicles, boolean iciclesBreak, int icicleBreakIntervalSec,
                           int opacityPercent, int targetFps,
                           boolean showCalendarCandle, String candlePosition, String candleSize,
                           int candleOffsetX, int candleOffsetY) {
+        this.themeMode = themeMode != null ? themeMode : "Automatisk";
+        this.celebration.setCountdownRaw(countdownRaw);
         this.snowMode = snowMode != null ? snowMode : "Naturlig (med pauser)";
         this.maxSnowflakes = Math.max(15, Math.min(MAX_FLAKES_CAP, maxSnowflakes));
         this.showSnowEdges = showSnowEdges;
@@ -269,6 +275,11 @@ public final class ChristmasFrameView extends View {
         phaseRemainingSec = 24f;
         targetDensity = 1.0f;
         targetWind = (rng.nextBoolean() ? 1f : -1f) * (24f + rng.nextFloat() * 14f);
+        notifyTelemetry(true);
+    }
+
+    public void triggerFireworkNow() {
+        celebration.triggerFireworkNow(getWidth(), getHeight());
         notifyTelemetry(true);
     }
 
@@ -694,6 +705,28 @@ public final class ChristmasFrameView extends View {
         lastFrameMs = now;
         elapsedSec += dt;
 
+        int activeTheme = celebration.resolveTheme(themeMode);
+        lastActiveTheme = activeTheme;
+
+        if (activeTheme == CelebrationRenderer.THEME_NONE) {
+            if (now - lastTelemetryMs > 15_000L) {
+                notifyTelemetry(false);
+            }
+            return;
+        }
+
+        if (activeTheme != CelebrationRenderer.THEME_CHRISTMAS) {
+            advanceWeatherCycle(dt);
+            celebration.stepAndDrawWithDp(canvas, w, h, dt, elapsedSec,
+                    getResources().getDisplayMetrics().density,
+                    activeTheme, showSnowEdges, edgeSize, snowMode, currentDensity,
+                    showCalendarCandle, candlePosition, candleSize, candleOffsetX, candleOffsetY, themeMode);
+            if (now - lastTelemetryMs > 15_000L) {
+                notifyTelemetry(false);
+            }
+            return;
+        }
+
         float scale = edgeScale();
         float drawnTopH = 0f;
         if (topSnowBitmap != null && !topSnowBitmap.isRecycled()) {
@@ -781,7 +814,8 @@ public final class ChristmasFrameView extends View {
         }
 
         // 5. Photorealistic transparent Danish calendar candle with living flickering flame
-        if (showCalendarCandle) {
+        boolean autoHidePostXmas = "Automatisk".equals(themeMode) && celebration.isAutoPostChristmas();
+        if (showCalendarCandle && !autoHidePostXmas) {
             drawPhotorealisticCalendarCandle(canvas, w, h);
         }
 
@@ -1016,12 +1050,20 @@ public final class ChristmasFrameView extends View {
             if (flakeActive[i]) active++;
         }
         String phaseName;
+        if (lastActiveTheme != CelebrationRenderer.THEME_CHRISTMAS) {
+            phaseName = "theme=" + CelebrationRenderer.themeName(lastActiveTheme)
+                    + "|fw=" + celebration.getActiveFireworkCount()
+                    + "|cf=" + celebration.getActiveConfettiCount()
+                    + "|cd=" + celebration.getCountdownSummary();
+            telemetryListener.onStateChanged(phaseName, celebration.getActiveConfettiCount(), brokenIciclesTotal, assetSummary);
+            return;
+        }
         switch (weatherPhase) {
             case PHASE_PAUSE: phaseName = "PAUSE"; break;
             case PHASE_MEDIUM: phaseName = "MEDIUM"; break;
             case PHASE_FLURRY: phaseName = "FLURRY"; break;
             default: phaseName = "LIGHT"; break;
         }
-        telemetryListener.onStateChanged(phaseName, active, brokenIciclesTotal, assetSummary);
+        telemetryListener.onStateChanged("theme=CHRISTMAS|" + phaseName + "|cd=" + celebration.getCountdownSummary(), active, brokenIciclesTotal, assetSummary);
     }
 }

@@ -30,6 +30,16 @@ import me.jxl.kiosk.plugins.KioskPlugin;
 import me.jxl.kiosk.plugins.PluginHost;
 
 public final class ChristmasFramePlugin implements KioskPlugin {
+    private static final String[] THEME_MODE_OPTIONS = new String[]{
+            "Automatisk",
+            "Jul / Vinter",
+            "Nytår (Optakt)",
+            "Nytår (Fest!)",
+            "Fødselsdag",
+            "Bryllupsdag",
+            "Mærkedag",
+            "Slukket"
+    };
     private static final String[] SNOW_MODE_OPTIONS = new String[]{
             "Naturlig (med pauser)",
             "Altid let sne",
@@ -59,6 +69,8 @@ public final class ChristmasFramePlugin implements KioskPlugin {
 
     // Settings
     private boolean enabled = true;
+    private String themeMode = "Automatisk";
+    private String countdownEntity = "";
     private String overlayTarget = "Screensaver only";
     private String visibilityEntity = "";
     private String visibilityCondition = "Equals";
@@ -83,6 +95,8 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     private boolean dreaming = false;
     private String subscribedVisibilityEntity = "";
     private String visibilityEntityState = "";
+    private String subscribedCountdownEntity = "";
+    private String countdownEntityState = "";
     private ChristmasFrameView frameView;
     private String lastTelemetry = "";
 
@@ -103,6 +117,7 @@ public final class ChristmasFramePlugin implements KioskPlugin {
             this.host.subscribe("screensaver.state");
             this.host.subscribe("screensaver.view");
             syncVisibilitySubscription();
+            syncCountdownSubscription();
 
             try {
                 this.host.executeCommand("isScreensaverActive", Collections.emptyMap(), (ok, data, err) -> {
@@ -125,6 +140,7 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     public void configure(Map<String, Object> settings) throws Exception {
         applySettings(settings);
         syncVisibilitySubscription();
+        syncCountdownSubscription();
         publishControls();
         main.post(this::updateOverlayState);
     }
@@ -139,6 +155,10 @@ public final class ChristmasFramePlugin implements KioskPlugin {
             main.post(() -> {
                 if (frameView != null) frameView.triggerSnowFlurryNow();
             });
+        } else if ("triggerFireworkNow".equals(command)) {
+            main.post(() -> {
+                if (frameView != null) frameView.triggerFireworkNow();
+            });
         }
     }
 
@@ -150,6 +170,17 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         if ("ks.screensaver.state".equals(event) || "screensaver.state".equals(event)) {
             if (safePayload.containsKey("active")) {
                 kioskScreensaverActive = Boolean.TRUE.equals(safePayload.get("active"));
+                main.post(this::updateOverlayState);
+            }
+            return;
+        }
+
+        if ("select.juleramme_tema".equals(event)) {
+            Object opt = safePayload.get("option");
+            if (opt != null) {
+                themeMode = String.valueOf(opt);
+                persistSingleSetting("themeMode", themeMode);
+                publishControls();
                 main.post(this::updateOverlayState);
             }
             return;
@@ -236,8 +267,17 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         if (event.startsWith("ks.ha.entity.")) {
             Object idObj = safePayload.get("entityId");
             String id = idObj != null ? String.valueOf(idObj) : event.substring("ks.ha.entity.".length());
+            String newState = safePayload.get("state") == null ? "" : String.valueOf(safePayload.get("state"));
+            boolean changed = false;
             if (!subscribedVisibilityEntity.isEmpty() && subscribedVisibilityEntity.equals(id)) {
-                visibilityEntityState = safePayload.get("state") == null ? "" : String.valueOf(safePayload.get("state"));
+                visibilityEntityState = newState;
+                changed = true;
+            }
+            if (!subscribedCountdownEntity.isEmpty() && subscribedCountdownEntity.equals(id)) {
+                countdownEntityState = newState;
+                changed = true;
+            }
+            if (changed) {
                 main.post(this::updateOverlayState);
             }
         }
@@ -252,6 +292,10 @@ public final class ChristmasFramePlugin implements KioskPlugin {
             if (!subscribedVisibilityEntity.isEmpty()) {
                 try { host.unsubscribe("ha.entity." + subscribedVisibilityEntity); } catch (Throwable ignored) {}
                 subscribedVisibilityEntity = "";
+            }
+            if (!subscribedCountdownEntity.isEmpty()) {
+                try { host.unsubscribe("ha.entity." + subscribedCountdownEntity); } catch (Throwable ignored) {}
+                subscribedCountdownEntity = "";
             }
             removeControls();
         }
@@ -272,6 +316,8 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     private void applySettings(Map<String, Object> values) {
         if (values == null) return;
         enabled = boolSetting(values, "enabled", true);
+        themeMode = stringSetting(values, "themeMode", "Automatisk");
+        countdownEntity = stringSetting(values, "countdownEntity", "");
         overlayTarget = stringSetting(values, "overlayTarget", "Screensaver only");
         visibilityEntity = stringSetting(values, "visibilityEntity", "");
         visibilityCondition = stringSetting(values, "visibilityCondition", "Equals");
@@ -309,6 +355,7 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     private void publishControls() {
         if (host == null) return;
         try { host.publishSwitch("juleramme_aktiv", "Juleramme: Aktiv", enabled); } catch (Throwable ignored) {}
+        try { host.publishSelect("juleramme_tema", "Juleramme: Tema", THEME_MODE_OPTIONS, themeMode); } catch (Throwable ignored) {}
         try { host.publishSwitch("juleramme_istapper", "Juleramme: Istapper", showIcicles); } catch (Throwable ignored) {}
         try { host.publishSwitch("juleramme_snekanter", "Juleramme: Snekanter", showSnowEdges); } catch (Throwable ignored) {}
         try { host.publishSelect("juleramme_snetilstand", "Juleramme: Snetilstand", SNOW_MODE_OPTIONS, snowMode); } catch (Throwable ignored) {}
@@ -321,6 +368,7 @@ public final class ChristmasFramePlugin implements KioskPlugin {
     private void removeControls() {
         if (host == null) return;
         try { host.removeSwitch("juleramme_aktiv"); } catch (Throwable ignored) {}
+        try { host.removeSelect("juleramme_tema"); } catch (Throwable ignored) {}
         try { host.removeSwitch("juleramme_istapper"); } catch (Throwable ignored) {}
         try { host.removeSwitch("juleramme_snekanter"); } catch (Throwable ignored) {}
         try { host.removeSelect("juleramme_snetilstand"); } catch (Throwable ignored) {}
@@ -349,6 +397,21 @@ public final class ChristmasFramePlugin implements KioskPlugin {
         }
         if (!target.isEmpty()) {
             subscribedVisibilityEntity = target;
+            try { host.subscribe("ha.entity." + target); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void syncCountdownSubscription() {
+        if (host == null) return;
+        String target = countdownEntity == null ? "" : countdownEntity.trim();
+        if (target.equals(subscribedCountdownEntity)) return;
+        if (!subscribedCountdownEntity.isEmpty()) {
+            try { host.unsubscribe("ha.entity." + subscribedCountdownEntity); } catch (Throwable ignored) {}
+            subscribedCountdownEntity = "";
+            countdownEntityState = "";
+        }
+        if (!target.isEmpty()) {
+            subscribedCountdownEntity = target;
             try { host.subscribe("ha.entity." + target); } catch (Throwable ignored) {}
         }
     }
@@ -404,16 +467,18 @@ public final class ChristmasFramePlugin implements KioskPlugin {
             }
             frameView = new ChristmasFrameView(context, pkgPath, (phase, flakes, broken, assetSummary) ->
                     publishTelemetry("SHOWN|" + phase + "|flakes=" + flakes + "|broken=" + broken + "|" + assetSummary));
-            frameView.configure(snowMode, snowIntensity, showSnowEdges, edgeSize,
+            frameView.configure(themeMode, countdownEntityState,
+                    snowMode, snowIntensity, showSnowEdges, edgeSize,
                     showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps,
                     showCalendarCandle, candlePosition, candleSize, candleOffsetX, candleOffsetY);
             if (addFullScreenOverlay(frameView)) {
                 lastMountedFrame = frameView;
                 frameView.startAnimation();
-                publishTelemetry("SHOWN|mode=" + snowMode + "|edges=" + showSnowEdges + "|icicles=" + showIcicles + "|candle=" + showCalendarCandle);
+                publishTelemetry("SHOWN|themeMode=" + themeMode + "|mode=" + snowMode + "|edges=" + showSnowEdges + "|icicles=" + showIcicles + "|candle=" + showCalendarCandle);
             }
         } else {
-            frameView.configure(snowMode, snowIntensity, showSnowEdges, edgeSize,
+            frameView.configure(themeMode, countdownEntityState,
+                    snowMode, snowIntensity, showSnowEdges, edgeSize,
                     showIcicles, iciclesBreak, icicleBreakIntervalSec, opacity, targetFps,
                     showCalendarCandle, candlePosition, candleSize, candleOffsetX, candleOffsetY);
             frameView.startAnimation();

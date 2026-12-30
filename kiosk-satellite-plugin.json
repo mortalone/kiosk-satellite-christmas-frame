@@ -3,10 +3,10 @@
   "apiVersion": 1,
   "id": "christmas-frame",
   "name": "Christmas Frame Overlay",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "minAndroidSdk": 26,
   "entryClass": "me.jxl.kiosk.plugins.christmasframe.ChristmasFramePlugin",
-  "description": "Native lightweight winter and Christmas frame overlay for Kiosk Satellite screensavers with snowy edges, breaking icicles, and organic snowfall with natural pauses.",
+  "description": "Native lightweight seasonal overlay for Kiosk Satellite screensavers with Christmas snow & calendar candle, New Year fireworks & long-fuse bordbombe, and year-round HA calendar countdowns.",
   "author": "mortalone",
   "license": "MIT",
   "capabilities": [
@@ -22,6 +22,24 @@
       "default": true,
       "group": "General",
       "description": "Master switch for the winter frame overlay."
+    },
+    {
+      "key": "themeMode",
+      "type": "select",
+      "title": "Season / theme mode",
+      "default": "Automatisk",
+      "options": [
+        "Automatisk",
+        "Jul / Vinter",
+        "Nytår (Optakt)",
+        "Nytår (Fest!)",
+        "Fødselsdag",
+        "Bryllupsdag",
+        "Mærkedag",
+        "Slukket"
+      ],
+      "group": "General",
+      "description": "Automatic switches between Christmas (1-26 Dec), New Year buildup (27-30 Dec & 1-2 Jan), New Year party (31 Dec - 1 Jan 02:00), and HA countdown events."
     },
     {
       "key": "overlayTarget",
@@ -129,17 +147,6 @@
       "description": "Randomly crack, drop, shatter, and slowly regrow individual icicles."
     },
     {
-      "key": "icicleBreakIntervalSec",
-      "type": "number",
-      "title": "Avg. icicle break interval (sec)",
-      "default": 35,
-      "min": 10,
-      "max": 180,
-      "step": 5,
-      "group": "Icicles",
-      "description": "Average time in seconds between breaking icicle events."
-    },
-    {
       "key": "opacity",
       "type": "number",
       "title": "Overall opacity (%)",
@@ -210,6 +217,15 @@
       "description": "Horizontal inset from the anchored screen edge."
     },
     {
+      "key": "countdownEntity",
+      "type": "entity",
+      "includeHidden": true,
+      "title": "Countdown entity (optional)",
+      "default": "",
+      "group": "Kalenderlys",
+      "description": "Optional HA entity (e.g. input_text.naeste_maerkedag) with format type|days|title|years|date."
+    },
+    {
       "key": "candleOffsetY",
       "type": "number",
       "title": "Candle vertical margin (dp)",
@@ -231,6 +247,11 @@
       "id": "triggerSnowFlurry",
       "title": "Trigger snow flurry",
       "description": "Switches the weather cycle into a gentle snow flurry."
+    },
+    {
+      "id": "triggerFireworkNow",
+      "title": "Launch a firework now",
+      "description": "Launches a celebratory firework burst immediately (when a New Year or celebration theme is active)."
     }
   ],
   "groups": [
