@@ -1,3 +1,19 @@
+## Christmas Frame Overlay v0.5.1
+
+- **Photorealistic New Year Artwork (embedded transparent WebP)**:
+  - Upgraded the New Year bordbombe to a studio-quality brushed metallic champagne-gold cylinder with embossed popping champagne bottles, clinking flutes, matte black lid, warm rim glow, and subtle golden confetti/glitter flecks around the base — paired with the animated long coiled burning fuse and live spark fountain.
+  - Added a festive hanging New Year top garland (metallic gold, silver & matte black beaded swags, balloon clusters, curly serpentine ribbons, hanging stars, and animated twinkling fairy lights) flush along the top edge.
+- **Richer Buildup ("Optakt") & Cinema-Grade "HELT GAS" Party Mode ("Fest!")**:
+  - `Nytår (Optakt)` now includes golden foil confetti, graceful curling metallic streamers, rising champagne bubbles, twinkling shimmer stars, and elegant gold corner fireworks every 10–18s.
+  - `Nytår (Fest!)` goes all-out with:
+    - **Blazing New Year Sparklers (`stjernekastere / kastestjerner`)**: Two angled metallic sparkler sticks framing the screen with incandescent 8-point crackling star tips and a lively fountain of golden-white needle sparks.
+    - **Cinema-Grade Fireworks**: Sky flash bloom behind each burst, 3 distinct styles (Golden Willow with drooping weeping trails, Double-Ring Chrysanthemum, Glittering Brocade Crown), double-pass luminous spark trails, comet-tailed rockets, and a midnight **Grand Finale** (23:30–02:00) firing frequent double-rocket salvos every 0.35–0.85s.
+    - **3D Metallic Serpentine Streamers & Glinting Foil Confetti**: Multi-layered curling ribbons with shadow edge and specular highlight plus flat-on metallic glint flashes on tumbling confetti.
+- **Observability**:
+  - `juleramme_telemetri` asset summary now includes `+ny` when the embedded New Year WebP assets load cleanly.
+- **Compatibility**:
+  - Manifest remains at 20 settings and 3 commands (all existing settings preserved on update).
+
 ## Christmas Frame Overlay v0.5.0
 
 - **Seasonal & Celebration Engine (`select.juleramme_tema`)**:

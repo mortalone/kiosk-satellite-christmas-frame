@@ -80,6 +80,8 @@ public final class ChristmasFrameView extends View {
     private Bitmap candleShaftBitmap;
     private Bitmap candleBaseBitmap;
     private Bitmap candleFlameBitmap;
+    private Bitmap nyBordbombeBitmap;
+    private Bitmap nyGarlandTopBitmap;
     private final Bitmap[] icicleSprites = new Bitmap[ICICLE_SPRITE_COUNT];
     private final Bitmap[] flakeSprites = new Bitmap[FLAKE_SPRITE_COUNT];
     private int loadedIcicleSprites = 0;
@@ -248,8 +250,11 @@ public final class ChristmasFrameView extends View {
         recycleQuietly(bottomSnowBitmap); bottomSnowBitmap = null;
         recycleQuietly(candleTopBitmap); candleTopBitmap = null;
         recycleQuietly(candleShaftBitmap); candleShaftBitmap = null;
+        celebration.setAssets(null, null);
         recycleQuietly(candleBaseBitmap); candleBaseBitmap = null;
         recycleQuietly(candleFlameBitmap); candleFlameBitmap = null;
+        recycleQuietly(nyBordbombeBitmap); nyBordbombeBitmap = null;
+        recycleQuietly(nyGarlandTopBitmap); nyGarlandTopBitmap = null;
         for (int i = 0; i < ICICLE_SPRITE_COUNT; i++) {
             recycleQuietly(icicleSprites[i]);
             icicleSprites[i] = null;
@@ -315,6 +320,9 @@ public final class ChristmasFrameView extends View {
             candleShaftBitmap = BakedWinterAssets.decode("candle_shaft");
             candleBaseBitmap = BakedWinterAssets.decode("candle_base");
             candleFlameBitmap = BakedWinterAssets.decode("candle_flame");
+            nyBordbombeBitmap = BakedCelebrationAssets.decode("ny_bordbombe");
+            nyGarlandTopBitmap = BakedCelebrationAssets.decode("ny_garland_top");
+            celebration.setAssets(nyBordbombeBitmap, nyGarlandTopBitmap);
 
             loadedIcicleSprites = 0;
             for (int i = 0; i < ICICLE_SPRITE_COUNT; i++) {
@@ -334,12 +342,14 @@ public final class ChristmasFrameView extends View {
 
             boolean candleReady = candleTopBitmap != null && candleShaftBitmap != null
                     && candleBaseBitmap != null && candleFlameBitmap != null;
+            boolean nyReady = nyBordbombeBitmap != null && nyGarlandTopBitmap != null;
             assetSummary = "webp="
                     + (topSnowBitmap != null ? "top+" : "")
                     + (bottomSnowBitmap != null ? "bot+" : "")
                     + loadedIcicleSprites + "ic+"
                     + loadedFlakeSprites + "fl"
-                    + (candleReady ? "+candle" : "");
+                    + (candleReady ? "+candle" : "")
+                    + (nyReady ? "+ny" : "");
         } catch (Throwable t) {
             assetSummary = "webp_err=" + t.getClass().getSimpleName();
         }
